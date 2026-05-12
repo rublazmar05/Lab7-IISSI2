@@ -16,6 +16,7 @@ import ImagePicker from '../../components/ImagePicker'
 export default function CreateProductScreen({ navigation, route }) {
   const [open, setOpen] = useState(false)
   const [productCategories, setProductCategories] = useState([])
+  const [backendErrors, setBackendErrors] = useState([])
 
   const initialProductValues = {
     name: null,
@@ -27,6 +28,32 @@ export default function CreateProductScreen({ navigation, route }) {
     availability: true
   }
   
+  const validationSchema = yup.object().shape({
+    name: yup.string().max(255, 'Name too long').required('Name is required'),
+    description: yup.string().nullable().max(255, 'Description too long'),
+    price: yup.number().positive('Please provide a valid price').required('Price is required'),
+    order: yup.number().nullable().positive().integer(),
+    productCategoryId: yup.number().positive().integer().required('Product category is required'),
+    availability: yup.boolean()
+  })
+
+  const createProduct = async values => {
+    setBackendErrors([])
+    try {
+      const createdProduct = await create(values)
+      showMessage({
+        message: `Product ${createdProduct.name} successfully created`,
+        type: 'success',
+        style: GlobalStyles.flashStyle,
+        titleStyle: GlobalStyles.flashTextStyle
+      })
+      navigation.navigate('RestaurantDetailScreen', { id: route.params.id, dirty: true })
+    } catch (error) {
+      console.log(error)
+      setBackendErrors(error.errors)
+    }
+  }
+
   useEffect(() => {
     async function fetchProductCategories() {
       try {
@@ -55,7 +82,9 @@ export default function CreateProductScreen({ navigation, route }) {
   
   return (
     <Formik
+      validationSchema={validationSchema}
       initialValues={initialProductValues}
+      onSubmit={createProduct}
     >
       {({ handleSubmit, setFieldValue, values }) => (
         <ScrollView>
@@ -79,6 +108,10 @@ export default function CreateProductScreen({ navigation, route }) {
                 containerStyle={{ height: 40, marginTop: 20, marginBottom: 20 }}
                 style={{ backgroundColor: GlobalStyles.brandBackground }}
                 dropDownStyle={{ backgroundColor: '#fafafa' }}
+              />
+              <ErrorMessage
+                name={'productCategoryId'}
+                render={msg => <TextError>{msg}</TextError>}
               />
             
 
@@ -104,10 +137,15 @@ export default function CreateProductScreen({ navigation, route }) {
                 onImagePicked={result => setFieldValue('image', result)}
               />
 
- 
+              {backendErrors &&
+                backendErrors.map((error, index) => (
+                  <TextError key={index}>
+                    {error.param}-{error.msg}
+                  </TextError>
+                ))}
 
               <Pressable
-                onPress={() => console.log('Button pressed')}
+                onPress={handleSubmit}
                 style={({ pressed }) => [
                   {
                     backgroundColor: pressed
